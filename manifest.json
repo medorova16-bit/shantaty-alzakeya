@@ -1,0 +1,27 @@
+{
+  "name": "شنطتي الذكية",
+  "short_name": "شنطتي الذكية",
+  "description": "تطبيق تفاعلي للأطفال لتنظيم الجدول الدراسي، تجهيز شنطة بكرة، والمهام اليومية بالنجوم والشهادة.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "ar",
+  "dir": "rtl",
+  "background_color": "#e0f2fe",
+  "theme_color": "#0284c7",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
