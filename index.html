@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>شنطتي الذكية </title>
+  <title>شنطتي الذكية</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -537,6 +537,7 @@
           thu: []
         },
         tasks: [
+          { id: "t1", title: "ساعدت ماما النهاردة", stars: 3, iconKey: "parents", done: false },
           { id: "t2", title: "سمعت كلام بابا وماما", stars: 3, iconKey: "parents", done: false },
           { id: "t3", title: "شربت مية كفاية النهارده", stars: 2, iconKey: "water", done: false },
           { id: "t4", title: "رتبت أوضتي وسريري", stars: 2, iconKey: "bed", done: false },
@@ -617,7 +618,7 @@
         if (!("speechSynthesis" in window)) return;
         window.speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(text);
-        u.lang = "ar-EG"; u.pitch = 1.25; u.rate = 0.98;
+        u.lang = "ar-EG"; u.pitch = 1.3; u.rate = 1.02;
         const vs = window.speechSynthesis.getVoices();
         const ar = vs.find(v => (v.lang || "").toLowerCase().includes("ar-eg"))
           || vs.find(v => (v.lang || "").toLowerCase().startsWith("ar"));
