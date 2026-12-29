@@ -1172,15 +1172,19 @@
   if (window.__shantatyBackHandlerInstalled) return;
   window.__shantatyBackHandlerInstalled = true;
 
+  var VIEW_IDS = ['home', 'settings', 'schedule', 'tasks', 'bag', 'cert'];
   var ROOT_STATE = { shantatyApp: true, view: 'home', depth: 0 };
   var navStack = ['home'];
   var lastExitPrompt = 0;
   var ignoringPop = false;
 
   function getActiveView() {
-    var active = document.querySelector('.view.active, [data-view].active, .screen.active');
-    if (active) {
-      return active.id || active.getAttribute('data-view') || 'home';
+    for (var i = 0; i < VIEW_IDS.length; i++) {
+      var v = VIEW_IDS[i];
+      var el = document.getElementById('view-' + v);
+      if (el && !el.classList.contains('hidden')) {
+        return v;
+      }
     }
     return navStack[navStack.length - 1] || 'home';
   }
@@ -1211,23 +1215,34 @@
     return closed;
   }
 
-  // Wrap showView if present so internal tab/view switches push a history entry
+  // Wrap showView so history and navStack stay 1:1 with the real active view
   var origShowView = window.showView;
   if (typeof origShowView === 'function') {
     window.showView = function (viewName) {
       var prev = getActiveView();
       var res = origShowView.apply(this, arguments);
-      if (!ignoringPop && viewName && viewName !== prev) {
+      if (ignoringPop || !viewName) return res;
+
+      if (viewName === 'home') {
+        navStack = ['home'];
+        try {
+          history.replaceState(ROOT_STATE, '', location.href);
+        } catch (e) {}
+      } else if (viewName !== prev) {
         navStack.push(viewName);
         try {
-          history.pushState({ shantatyApp: true, view: viewName, depth: navStack.length }, '', location.href);
+          history.pushState(
+            { shantatyApp: true, view: viewName, depth: navStack.length - 1 },
+            '',
+            location.href
+          );
         } catch (e) {}
       }
       return res;
     };
   }
 
-  // Ensure initial state exists
+  // Ensure initial root state exists on load
   try {
     if (!history.state || !history.state.shantatyApp) {
       history.replaceState(ROOT_STATE, '', location.href);
@@ -1238,12 +1253,16 @@
     // 1. Close any open modal/drawer/dialog first
     if (closeOpenOverlays()) {
       try {
-        history.pushState({ shantatyApp: true, view: getActiveView(), depth: navStack.length }, '', location.href);
+        history.pushState(
+          { shantatyApp: true, view: getActiveView(), depth: navStack.length - 1 },
+          '',
+          location.href
+        );
       } catch (e) {}
       return;
     }
 
-    // 2. Navigate back inside navStack if not on home
+    // 2. Step back inside navStack cleanly without pushing a duplicate state
     if (navStack.length > 1) {
       navStack.pop();
       var target = navStack[navStack.length - 1] || 'home';
@@ -1255,16 +1274,13 @@
           ignoringPop = false;
         }
       }
-      try {
-        history.pushState({ shantatyApp: true, view: target, depth: navStack.length }, '', location.href);
-      } catch (e) {}
       return;
     }
 
-    // 3. On home view: double-back to exit
+    // 3. On home view: keep the app open on first Back (double-back within 2s to exit)
     var now = Date.now();
     if (now - lastExitPrompt < 2000) {
-      return; // allow natural exit on second back press
+      return;
     }
     lastExitPrompt = now;
     try {
