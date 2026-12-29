@@ -1,5 +1,5 @@
-const CACHE_NAME = 'shantaty-alzakeya-v5';
-const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './alarm-voice.mp3'];
+const CACHE_NAME = 'shantaty-alzakeya-v6';
+const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './alarm-voice.mp3', './sleep-voice.mp3'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
