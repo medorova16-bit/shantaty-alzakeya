@@ -627,6 +627,58 @@
       } catch (e) {}
     }
 
+    let alarmVoiceAudio = null;
+    let alarmVoiceTimer = null;
+    function playAlarmBodyOnly(fallbackText) {
+      try {
+        if (!alarmVoiceAudio) {
+          alarmVoiceAudio = new Audio("./alarm-voice.mp3");
+          alarmVoiceAudio.preload = "auto";
+        }
+        alarmVoiceAudio.pause();
+        alarmVoiceAudio.currentTime = 0;
+        const p = alarmVoiceAudio.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(() => {
+            if (fallbackText) speakEgyptian(fallbackText);
+          });
+        }
+      } catch (e) {
+        if (fallbackText) speakEgyptian(fallbackText);
+      }
+    }
+
+    function playAlarmVoice(fallbackText) {
+      if (!state.soundOn) return;
+      clearTimeout(alarmVoiceTimer);
+      const childName = (state.childName || "").trim();
+      if (childName && ("speechSynthesis" in window)) {
+        try {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance("يا " + childName + "!");
+          u.lang = "ar-EG"; u.pitch = 1.25; u.rate = 1.0;
+          const vs = window.speechSynthesis.getVoices();
+          const ar = vs.find(v => (v.lang || "").toLowerCase().includes("ar-eg"))
+            || vs.find(v => (v.lang || "").toLowerCase().startsWith("ar"));
+          if (ar) u.voice = ar;
+
+          let started = false;
+          const startBody = () => {
+            if (started) return;
+            started = true;
+            clearTimeout(alarmVoiceTimer);
+            playAlarmBodyOnly(fallbackText);
+          };
+          u.onend = startBody;
+          u.onerror = startBody;
+          alarmVoiceTimer = setTimeout(startBody, 1800);
+          window.speechSynthesis.speak(u);
+          return;
+        } catch (e) {}
+      }
+      playAlarmBodyOnly(fallbackText);
+    }
+
     let notifTimer = null;
     function fireAlarmNotification(title, body) {
       document.getElementById("notif-title").textContent = title;
@@ -636,7 +688,7 @@
       clearTimeout(notifTimer);
       notifTimer = setTimeout(() => box.classList.remove("show"), 6500);
       playChime("alarm");
-      speakEgyptian(body);
+      playAlarmVoice(body);
       try {
         if ("Notification" in window && Notification.permission === "granted") {
           if (navigator.serviceWorker && navigator.serviceWorker.ready) {
