@@ -1165,5 +1165,117 @@
 
     renderAll();
   </script>
+
+<script>
+(function () {
+  if (window.__shantatyBackHandlerInstalled) return;
+  window.__shantatyBackHandlerInstalled = true;
+
+  var ROOT_STATE = { shantatyApp: true, view: 'home', depth: 0 };
+  var navStack = ['home'];
+  var lastExitPrompt = 0;
+  var ignoringPop = false;
+
+  function getActiveView() {
+    var active = document.querySelector('.view.active, [data-view].active, .screen.active');
+    if (active) {
+      return active.id || active.getAttribute('data-view') || 'home';
+    }
+    return navStack[navStack.length - 1] || 'home';
+  }
+
+  function closeOpenOverlays() {
+    var closed = false;
+    var selectors = [
+      '.modal.open', '.modal.active', '.modal.show',
+      '.drawer.open', '.drawer.active', '.sheet.open', '.sheet.active',
+      '[role="dialog"]:not([hidden])'
+    ];
+    var els = document.querySelectorAll(selectors.join(','));
+    els.forEach(function (el) {
+      var style = window.getComputedStyle(el);
+      var visible = style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
+      if (visible && el.offsetParent !== null) {
+        var closeBtn = el.querySelector('[data-close], .close-btn, .modal-close, .btn-close');
+        if (closeBtn) {
+          closeBtn.click();
+          closed = true;
+        } else {
+          el.classList.remove('open', 'active', 'show');
+          el.setAttribute('aria-hidden', 'true');
+          closed = true;
+        }
+      }
+    });
+    return closed;
+  }
+
+  // Wrap showView if present so internal tab/view switches push a history entry
+  var origShowView = window.showView;
+  if (typeof origShowView === 'function') {
+    window.showView = function (viewName) {
+      var prev = getActiveView();
+      var res = origShowView.apply(this, arguments);
+      if (!ignoringPop && viewName && viewName !== prev) {
+        navStack.push(viewName);
+        try {
+          history.pushState({ shantatyApp: true, view: viewName, depth: navStack.length }, '', location.href);
+        } catch (e) {}
+      }
+      return res;
+    };
+  }
+
+  // Ensure initial state exists
+  try {
+    if (!history.state || !history.state.shantatyApp) {
+      history.replaceState(ROOT_STATE, '', location.href);
+    }
+  } catch (e) {}
+
+  window.addEventListener('popstate', function () {
+    // 1. Close any open modal/drawer/dialog first
+    if (closeOpenOverlays()) {
+      try {
+        history.pushState({ shantatyApp: true, view: getActiveView(), depth: navStack.length }, '', location.href);
+      } catch (e) {}
+      return;
+    }
+
+    // 2. Navigate back inside navStack if not on home
+    if (navStack.length > 1) {
+      navStack.pop();
+      var target = navStack[navStack.length - 1] || 'home';
+      if (typeof window.showView === 'function') {
+        ignoringPop = true;
+        try {
+          window.showView(target);
+        } finally {
+          ignoringPop = false;
+        }
+      }
+      try {
+        history.pushState({ shantatyApp: true, view: target, depth: navStack.length }, '', location.href);
+      } catch (e) {}
+      return;
+    }
+
+    // 3. On home view: double-back to exit
+    var now = Date.now();
+    if (now - lastExitPrompt < 2000) {
+      return; // allow natural exit on second back press
+    }
+    lastExitPrompt = now;
+    try {
+      history.pushState(ROOT_STATE, '', location.href);
+    } catch (e) {}
+
+    if (typeof window.toast === 'function') {
+      window.toast('اضغط رجوع مرة أخرى للخروج من التطبيق');
+    }
+  });
+})();
+</script>
+
 </body>
 </html>
