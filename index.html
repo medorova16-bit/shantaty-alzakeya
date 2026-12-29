@@ -639,27 +639,53 @@
       speakEgyptian(body);
       try {
         if ("Notification" in window && Notification.permission === "granted") {
-          const n = new Notification(title, { body });
-          n.onclick = () => { window.focus(); showView("bag"); n.close(); };
+          if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+            navigator.serviceWorker.ready.then((reg) => {
+              reg.showNotification(title, {
+                body,
+                icon: "./icon-192.png",
+                badge: "./icon-192.png",
+                vibrate: [200, 100, 200]
+              });
+            }).catch(() => {
+              try {
+                const n = new Notification(title, { body, icon: "./icon-192.png" });
+                n.onclick = () => { window.focus(); showView("bag"); n.close(); };
+              } catch (err) {}
+            });
+          } else {
+            const n = new Notification(title, { body, icon: "./icon-192.png" });
+            n.onclick = () => { window.focus(); showView("bag"); n.close(); };
+          }
         }
       } catch (e) {}
     }
 
-    // Live check for alarm time while app is open
-    setInterval(() => {
+    function getLocalDateKey(d) {
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+
+    function checkScheduledAlarm() {
       if (!state.alarmEnabled || !state.alarmTime) return;
       const now = new Date();
       const hhmm = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
-      const todayKey = now.toISOString().slice(0, 10);
-      if (hhmm === state.alarmTime && state.lastAlarmDate !== todayKey) {
-        state.lastAlarmDate = todayKey;
+      const todayKey = getLocalDateKey(now);
+      const fireKey = todayKey + "_" + state.alarmTime;
+      if (hhmm === state.alarmTime && state.lastAlarmDate !== fireKey) {
+        state.lastAlarmDate = fireKey;
         save();
         fireAlarmNotification(
           `منبه ${fmtTime(state.alarmTime)} 🔔`,
           `يا ${state.childName}! ميعاد ترتيب جدولك وتجهيز شنطة بكرة!`
         );
       }
-    }, 15000);
+    }
+
+    // Live check for alarm time while app is open
+    setInterval(checkScheduledAlarm, 5000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) checkScheduledAlarm();
+    });
 
     // ---------- VIEW SWITCHING ----------
     function showView(name) {
@@ -979,17 +1005,23 @@
 
     document.getElementById("alarm-enabled").addEventListener("change", e => {
       state.alarmEnabled = e.target.checked;
-      if (state.alarmEnabled && "Notification" in window && Notification.permission === "default") {
-        try { Notification.requestPermission(); } catch (err) {}
+      if (state.alarmEnabled) {
+        state.lastAlarmDate = "";
+        if ("Notification" in window && Notification.permission === "default") {
+          try { Notification.requestPermission(); } catch (err) {}
+        }
       }
       renderAll();
       toast(state.alarmEnabled ? "تم تفعيل منبه الجدول 🔔" : "تم إيقاف المنبه");
+      if (state.alarmEnabled) checkScheduledAlarm();
     });
 
     document.getElementById("alarm-time").addEventListener("change", e => {
       state.alarmTime = e.target.value || "20:00";
+      state.lastAlarmDate = "";
       renderAll();
       toast(`ميعاد المنبه: ${fmtTime(state.alarmTime)}`);
+      checkScheduledAlarm();
     });
 
     document.getElementById("btn-test-alarm").addEventListener("click", () => {
